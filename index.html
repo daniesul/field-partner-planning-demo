@@ -3,22 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-KCXLV5WGRE"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-KCXLV5WGRE');
-    </script>
-    <!-- Microsoft Clarity -->
-    <script type="text/javascript">
-      (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window, document, "clarity", "script", "zcnxaf3eut");
-    </script>
+    <!-- Privacy gate: starts Google Analytics and Microsoft Clarity unless the visitor opted out (https://danielsullivanportfolio.com/privacy). Must come first. -->
+    <script src="/privacy-gate.js"></script>
     <!-- Outreach alerts (see public/outreach.js) -->
     <script src="/outreach.js"></script>
     <meta name="description" content="Portfolio demonstration of a global field & partner marketing planning framework — initiative planning, investment approvals, budget reconciliation and investment-to-pipeline coverage. Synthetic data." />

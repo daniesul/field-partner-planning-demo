@@ -22,13 +22,13 @@ const body = src.slice(start, end).trimEnd();
 // Keep the three copies in step: this is the fingerprint of makeOutreach, which is the
 // same in the portfolio and in both demos. If you change it on purpose, change it in all
 // three repos and update SYNC_FINGERPRINT in all three tests.
-const SYNC_FINGERPRINT = '70af87e7a9849a58';
+const SYNC_FINGERPRINT = '468efab3b6b740d3';
 
 const ENDPOINT_RE = /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/;
 const OUTREACH_URL = 'https://danielsullivanportfolio.com/?utm_source=acme&utm_medium=linkedin&utm_campaign=outreach&utm_content=7';
 
 function makePage(opts = {}) {
-  const o = Object.assign({ url: OUTREACH_URL, pointerEvents: true, sourceTransform: s => s, nav: {}, host: 'danielsullivanportfolio.com', jar: {} }, opts);
+  const o = Object.assign({ url: OUTREACH_URL, pointerEvents: true, sourceTransform: s => s, nav: {}, privacy: undefined, host: 'danielsullivanportfolio.com', jar: {} }, opts);
   const sent = [];
   const clock = { t: 5000 };
   const timers = [];
@@ -53,6 +53,8 @@ function makePage(opts = {}) {
   };
   const win = { matchMedia: () => ({ matches: false }), innerHeight: 800, addEventListener: add('window') };
   if (o.pointerEvents) win.PointerEvent = function PointerEvent() {};
+  // the privacy gate: everything allowed unless the test says otherwise (null = no gate on the page)
+  if (o.privacy !== null) win.dsPrivacy = o.privacy || { allows: () => true, current: () => true, takeRecipient: () => '' };
   const ctx = {
     location: { search: u.search, hostname: o.host, protocol: 'https:', pathname: u.pathname },
     document, window: win, navigator,
@@ -396,6 +398,57 @@ test('CONSENT: Global Privacy Control, Do Not Track and the page switch turn mea
   const on = makePage({ nav: { globalPrivacyControl: false, doNotTrack: '0' } });
   on.input('pointerdown'); on.advance(30000); on.hide();
   assert.ok(on.engagement.length > 0);
+});
+
+test('PRIVACY GATE: without the gate, or with outreach tracking off, nothing is stored or sent', () => {
+  const noGate = makePage({ privacy: null });
+  noGate.input('pointerdown'); noGate.advance(30000); noGate.hide();
+  assert.equal(noGate.sent.length, 0);
+  assert.deepEqual(noGate.jar, {});
+  const off = makePage({ privacy: { allows: s => s !== 'outreach', takeRecipient: () => '' } });
+  off.input('pointerdown'); off.advance(30000); off.hide(); off.track('case_study_open', { item_name: 'X' });
+  assert.equal(off.sent.length, 0);
+  assert.deepEqual(off.jar, {});
+});
+
+test('PRIVACY GATE: choosing "off" on /privacy stops a page that was already open, from its next message on', () => {
+  const live = { outreach: true, engagement: true };
+  const p = makePage({ privacy: { allows: () => true, current: s => live[s], takeRecipient: () => '' } });
+  p.input('pointerdown'); p.advance(40000);
+  const before = p.sent.length;
+  assert.ok(p.engagement.length >= 3);
+  live.engagement = false;                                   // engagement switched off in another tab
+  p.advance(120000); p.hide(); p.show(); p.track('case_study_open', { item_name: 'Docebo' });
+  assert.equal(p.engagement.length, p.sent.slice(0, before).filter(m => m.event === 'engagement').length, 'no more engagement messages');
+  assert.ok(p.sent.some(m => m.event === 'case_study_open'), 'actions still go while outreach tracking is on');
+  live.outreach = false;                                     // then everything
+  const n = p.sent.length;
+  p.track('case_study_open', { item_name: 'Again' }); p.advance(60000); p.hide();
+  assert.equal(p.sent.length, n, 'nothing at all after outreach tracking is switched off');
+});
+
+test('PRIVACY GATE (negative control): while nothing is switched off, nothing is held back', () => {
+  const p = makePage({ privacy: { allows: () => true, current: () => true, takeRecipient: () => '' } });
+  p.input('pointerdown'); p.advance(20000); p.hide(); p.track('case_study_open', { item_name: 'Docebo' });
+  assert.ok(p.engagement.length >= 3 && p.sent.some(m => m.event === 'case_study_open'));
+});
+
+test('PRIVACY GATE: engagement can be switched off on its own; page views and actions continue', () => {
+  const p = makePage({ privacy: { allows: s => s !== 'engagement', takeRecipient: () => '' } });
+  p.input('pointerdown'); p.advance(60000); p.hide(); p.track('case_study_open', { item_name: 'Docebo' });
+  assert.equal(p.engagement.length, 0);
+  assert.equal(p.listenerCount(), 0);
+  assert.deepEqual(p.sent.map(m => m.event), ['page_view', 'case_study_open']);
+});
+
+test('PRIVACY GATE: the recipient ID arrives from the gate, not from the address bar', () => {
+  const url = 'https://danielsullivanportfolio.com/?utm_source=acme&utm_medium=email&utm_campaign=outreach'; // gate already removed utm_content
+  let taken = 0;
+  const p = makePage({ url, privacy: { allows: () => true, takeRecipient: () => { taken++; return '12'; } } });
+  assert.equal(p.sent[0].recipient, '12');
+  assert.equal(taken, 1);
+  const q = makePage({ url });
+  assert.ok(!('recipient' in q.sent[0]), 'no ID, no recipient field');
 });
 
 test('ROLLBACK: ENGAGEMENT_ON = false restores the previous behavior exactly', () => {

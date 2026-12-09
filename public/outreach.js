@@ -16,7 +16,7 @@
   // and tracked action sends a short message (account, channel, page path,
   // event name, short label, random visit id, visit number, device type) to
   // Daniel's Google Apps Script, which logs it in his Sheet and emails him.
-  // Nothing is stored or sent for other visitors. After the page view, the same
+  // Nothing is stored or sent for other visitors, or for visitors who opted out (privacy-gate.js). After the page view, the same
   // message channel also carries cumulative engagement measures for the page
   // load (see startEngagement below); they are recorded and classified by the
   // Apps Script but never trigger an email by themselves.
@@ -24,6 +24,11 @@
     var ENDPOINT = 'https://script.google.com/macros/s/AKfycbwLhK6nIz1CdeQ29we-Oz0sSbVp3EQD4uchY_9UlGWwgmvZTFYt_HBQNsx5gUOpdDU3aw/exec';
     var KEY = 'ds_outreach', VISIT_GAP = 30 * 60 * 1000, KEEP = 90 * 24 * 60 * 60 * 1000;
     var noop = function () {};
+    // The privacy gate (privacy-gate.js) decides what is allowed. Without it, or when the visitor or
+    // their browser (Global Privacy Control, Do Not Track) turned outreach tracking off, nothing is
+    // stored or sent.
+    var privacy = window.dsPrivacy;
+    if (!privacy || !privacy.allows('outreach')) return noop;
     var prod = /(^|\.)danielsullivanportfolio\.com$/.test(location.hostname);
     function read() {
       try {
@@ -49,7 +54,9 @@
       if (rec && now - rec.last > KEEP) rec = null;
       var med = tag(q.get('utm_medium')), cmp = tag(q.get('utm_campaign')), src = tag(q.get('utm_source'));
       var hit = null;
-      var rcp = q.get('utm_content') || '';
+      // The gate removes utm_content from the address bar before Google Analytics and Clarity start
+      // and hands the recipient ID over here, once, from memory.
+      var rcp = (privacy.takeRecipient && privacy.takeRecipient()) || q.get('utm_content') || '';
       rcp = /^[1-9][0-9]{0,8}$/.test(rcp) ? rcp : ''; // positive integer or nothing
       if (/^job-search/.test(cmp) && src) hit = { account: src, channel: med, from: cmp };
       else if (cmp === 'outreach' && src) hit = { account: src, channel: med, from: cmp, recipient: rcp };
@@ -71,6 +78,8 @@
     var device = !coarse ? 'desktop' : (Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'mobile');
 
     function send(event, detail, extra) {
+      // Choosing "off" on /privacy also stops a tab that was already open.
+      if (privacy.current && !(privacy.current('outreach') && (!extra || privacy.current('engagement')))) return;
       var stored = read();
       if (stored && stored.visitId === rec.visitId) { stored.last = Date.now(); save(stored); }
       var msg = {
@@ -111,7 +120,7 @@
     var ENGAGEMENT_ON = true;
     function startEngagement() {
       try {
-        if (!ENGAGEMENT_ON || window.DS_ENGAGEMENT_OFF === true) return;
+        if (!ENGAGEMENT_ON || window.DS_ENGAGEMENT_OFF === true || !privacy.allows('engagement')) return;
         if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
         if (!document.addEventListener || !window.addEventListener || typeof performance === 'undefined' || !performance.now) return;
       } catch (err) { return; }
