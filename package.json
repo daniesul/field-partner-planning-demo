@@ -8,10 +8,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run && npm run test:outreach",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "generate:data": "tsx scripts/generate-data.ts"
+    "generate:data": "tsx scripts/generate-data.ts",
+    "test:outreach": "node --test tests/outreach-engagement.node-test.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

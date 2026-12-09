@@ -124,3 +124,24 @@ To adjust the fictional scenario instead, edit `scripts/generate-data.ts` (envel
 React 19 · TypeScript (strict) · Vite · Tailwind CSS v4 · Lucide icons (via `react-icons/lu`) · Vitest. Charts are small dependency-free HTML/CSS components (`src/components/charts.tsx`) built for this monochrome-plus-lime design. They are scaled by value, so high-value, low-volume programs like executive dinners aren't dwarfed by lead counts. No backend, authentication, database or paid APIs.
 
 Fonts: Archivo, Inter and IBM Plex Mono (Google Fonts, SIL OFL). The visual identity is original and only inspired by editorial sportswear sites. It uses no third-party brand assets.
+
+## Outreach engagement measurement (Phase 3)
+
+After the page view, the outreach tracker (`public/outreach.js`) also sends `engagement` messages for the same visit: cumulative measures for the current page load, so the Apps Script can tell a person reading from a link scanner. The Apps Script records and classifies them (Phase 2) but they never send an email by themselves, and the action-based notifications are unchanged. Only visitors who arrived on an outreach link are measured.
+
+| Field | Meaning |
+| --- | --- |
+| `page_id`, `seq` | Random id for this page load; `seq` goes up with every message that carries a change. Duplicates are never sent. |
+| `active_s` | Seconds the page was visible and the window focused. Hidden tabs, blurred windows, frozen or sleeping pages add nothing (gaps over 3 s are clipped). |
+| `engaged_s` | The part of `active_s` within 10 s of a trusted input. Never more than `active_s`. |
+| `trusted` | Count of trusted (`isTrusted`) pointer, touch, keyboard, wheel and assistive-technology click inputs, at most one per 250 ms (wheel: one per second), capped at 1000. Script-dispatched events are not trusted and never count. |
+| `scroll` | Furthest scroll position reached, 0-100, as the share of the scrollable distance travelled. Counts only while trusted input is in progress or ended under 3 s ago, so a script calling `scrollTo()` does not count. |
+| `auto` | Only when found: `webdriver`, `headless`, `bot_ua` or `other`. The user agent is tested in the browser and never sent. |
+
+Messages go out at 5, 15, 30 and 60 active seconds, then every minute, and when the tab is hidden or the page is left (`sendBeacon`), at most 40 per page load. Nothing is collected about what was typed or where the pointer was.
+
+**Rollback switch.** In `makeOutreach`, set `ENGAGEMENT_ON = false` (in `assets/site.js` of the portfolio and in `public/outreach.js` of both demos) to stop all engagement measurement and send exactly what was sent before Phase 3. A page can also set `window.DS_ENGAGEMENT_OFF = true` before the script loads. Measurement is skipped, with no listeners attached, when the browser sends Global Privacy Control or Do Not Track.
+
+**Consent.** The sites have no consent banner (GA4 and Clarity load unconditionally), so there is no consent state to read; the switch, GPC and DNT above are the controls. There is no privacy notice in the repositories to update; see the pull request for suggested wording.
+
+**Tests.** ``npm test` runs the Vitest suite and then `npm run test:outreach` (`node --test tests/outreach-engagement.node-test.mjs`)`. The suite includes a sync test: it fingerprints `makeOutreach` and fails when the three copies (portfolio `assets/site.js`, planning demo and estimator `public/outreach.js`) differ. If you change one on purpose, change all three and update `SYNC_FINGERPRINT` in all three tests.
