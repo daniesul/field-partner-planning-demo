@@ -5,6 +5,8 @@
   // demo's public/outreach.js; keep them in step). Only for visitors who
   // arrived on one of Daniel's outreach links: utm_campaign starting
   // "job-search" (account = utm_source, channel = utm_medium), or
+  // utm_campaign=outreach (account = utm_source, channel = utm_medium, any
+  // medium; used by the /r/ short links), or
   // utm_medium=outreach (account = utm_campaign, channel = utm_content).
   // The account and channel are kept for 90 days in one first-party cookie
   // shared by danielsullivanportfolio.com and its demo subdomains, so return
@@ -43,6 +45,7 @@
       var med = tag(q.get('utm_medium')), cmp = tag(q.get('utm_campaign')), src = tag(q.get('utm_source'));
       var hit = null;
       if (/^job-search/.test(cmp) && src) hit = { account: src, channel: med, from: cmp };
+      else if (cmp === 'outreach' && src) hit = { account: src, channel: med, from: cmp };
       else if (med === 'outreach' && cmp) hit = { account: cmp, channel: tag(q.get('utm_content')), from: src };
       if (hit && (!rec || rec.campaign !== hit.account || rec.content !== hit.channel)) {
         rec = { campaign: hit.account, content: hit.channel, source: hit.from, visits: 0, last: 0 };
