@@ -95,7 +95,12 @@ export function Shell({ route, children }: { route: Route; children: ReactNode }
               live only in this browser tab and reset on reload.
             </p>
           </div>
-          <div className="eyebrow">React · TypeScript · Vite · Tailwind</div>
+          <div className="grid gap-2 justify-items-start md:justify-items-end">
+            <div className="eyebrow">React · TypeScript · Vite · Tailwind</div>
+            <a href="https://danielsullivanportfolio.com/privacy" className="text-[13px] text-mute underline underline-offset-2">
+              Privacy &amp; Tracking Choices
+            </a>
+          </div>
         </div>
       </footer>
     </div>
